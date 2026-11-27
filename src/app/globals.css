@@ -59,6 +59,20 @@ body {
 .state-shape.is-clickable:hover {
   filter: brightness(0.93) saturate(1.6) drop-shadow(0 3px 0 #b9a6e8);
 }
+.map-label {
+  fill: #5b4b8a;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.city-label {
+  fill: #d6457a;
+}
+/* 同時顯示城市時，州名淡一點，讓城市比較清楚 */
+.labels-dim .map-label {
+  fill: #8f80bd;
+}
 .bubble {
   cursor: pointer;
 }

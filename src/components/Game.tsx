@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import UsMap, { projectCity, type StateStatus } from "./UsMap";
 import Mascot, { type Mood } from "./Mascot";
+import StudyMap from "./StudyMap";
 import { STATES, STATE_BY_NAME, type StateInfo } from "@/data/states";
 import { CITIES, type CityInfo } from "@/data/cities";
 
@@ -115,7 +116,7 @@ function Confetti() {
 }
 
 export default function Game() {
-  const [phase, setPhase] = useState<"menu" | "playing" | "result">("menu");
+  const [phase, setPhase] = useState<"menu" | "study" | "playing" | "result">("menu");
   const [mode, setMode] = useState<Mode>("state");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [idx, setIdx] = useState(0);
@@ -131,6 +132,13 @@ export default function Game() {
 
   const q = questions[idx];
   const score = history.filter((h) => h.correct).length;
+
+  // 從選單選模式 → 先到背誦地圖
+  const openStudy = (m: Mode) => {
+    sfx("tap");
+    setMode(m);
+    setPhase("study");
+  };
 
   const start = (m: Mode) => {
     sfx("tap");
@@ -192,15 +200,16 @@ export default function Game() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const mood: Mood = answered ? (answered.correct ? (streak >= 3 ? "party" : "happy") : "sad") : hint ? "think" : "idle";
+  const compact = phase === "playing" || phase === "study";
+  const mood: Mood =answered ? (answered.correct ? (streak >= 3 ? "party" : "happy") : "sad") : hint ? "think" : "idle";
 
   return (
     <div
-      className={`relative mx-auto flex w-full max-w-5xl flex-col px-4 ${
-        phase === "playing" ? "h-dvh py-2" : "flex-1 py-6 sm:py-10"
+      className={`relative mx-auto flex w-full flex-col px-4 ${
+        compact ? "h-dvh max-w-7xl py-2" : "max-w-5xl flex-1 py-6 sm:py-10"
       }`}
     >
-      {phase === "playing" ? (
+      {compact ? (
         // 遊戲中：標題、進度、分數、音效擠成同一列，把空間留給地圖
         <header className="mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
           <button
@@ -213,7 +222,7 @@ export default function Game() {
             <span className="text-lg font-extrabold tracking-wide text-[#5B4B8A]">美國地圖大冒險</span>
           </button>
           <div className="order-last flex w-full justify-center gap-1.5 md:order-none md:w-auto md:flex-1">
-            {questions.map((_, i) => {
+            {phase === "playing" && questions.map((_, i) => {
               const h = history[i];
               return (
                 <span
@@ -228,8 +237,13 @@ export default function Game() {
             })}
           </div>
           <div className="ml-auto flex items-center gap-2 md:ml-0">
-            {streak >= 2 && <span className="chip pop-in py-1">🔥 連續 {streak}</span>}
-            <span className="chip py-1">⭐ {score}</span>
+            {phase === "study" && (
+              <button onClick={() => setPhase("menu")} className="chip py-1">
+                ← 換模式
+              </button>
+            )}
+            {phase === "playing" && streak >= 2 && <span className="chip pop-in py-1">🔥 連續 {streak}</span>}
+            {phase === "playing" && <span className="chip py-1">⭐ {score}</span>}
             <button
               onClick={() => setSound((s) => !s)}
               className="chip py-1"
@@ -267,11 +281,11 @@ export default function Game() {
           <Mascot mood="happy" size={130} />
           <div>
             <h1 className="text-2xl font-extrabold text-[#5B4B8A] sm:text-3xl">嗨！我是小白頭 👋</h1>
-            <p className="mt-2 text-[#7D6FA8]">每回合 {ROUND_SIZE} 題，看題目然後在地圖上點出答案吧！</p>
+            <p className="mt-2 text-[#7D6FA8]">每回合 {ROUND_SIZE} 題，選好模式後會先給你看地圖背一背喔！</p>
           </div>
           <div className="grid w-full gap-4 sm:grid-cols-3">
             {MODES.map((m) => (
-              <button key={m.id} onClick={() => start(m.id)} className={`mode-btn ${m.color}`}>
+              <button key={m.id} onClick={() => openStudy(m.id)} className={`mode-btn ${m.color}`}>
                 <span className="text-4xl">{m.emoji}</span>
                 <span className="text-lg font-extrabold text-[#5B4B8A]">{m.title}</span>
                 <span className="text-sm text-[#7D6FA8]">{m.desc}</span>
@@ -281,73 +295,74 @@ export default function Game() {
         </section>
       )}
 
+      {phase === "study" && (
+        <StudyMap
+          modeTitle={MODES.find((m) => m.id === mode)!.title}
+          withCities={mode !== "state"}
+          onStart={() => start(mode)}
+        />
+      )}
+
       {phase === "playing" && q && (
         <section className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
 
           {/* 題目 */}
-          <div className="card flex shrink-0 flex-wrap items-center gap-2 p-3 sm:flex-nowrap sm:gap-4 sm:p-4">
+          {/* 精簡成一列：吉祥物、題目（兩行）、按鈕 */}
+          <div className="card flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3">
             <div className="hidden sm:block">
-              <Mascot mood={mood} size={72} />
+              <Mascot mood={mood} size={44} />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="speech">
-                {q.type === "state" ? (
-                  <>
-                    <p className="text-sm text-[#9A8CC2]">第 {idx + 1} 題・請點出這個州</p>
-                    <p className="text-xl font-extrabold text-[#5B4B8A] sm:text-3xl">
-                      {q.state.zh}
-                      <span className="ml-2 text-sm font-bold text-[#B09FD8] sm:text-lg">
-                        {q.state.name}
-                      </span>
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm text-[#9A8CC2]">第 {idx + 1} 題・這個城市在哪一州？</p>
-                    <p className="text-xl font-extrabold text-[#5B4B8A] sm:text-3xl">
-                      {q.city.emoji} {q.city.zh}
-                      <span className="ml-2 text-sm font-bold text-[#B09FD8] sm:text-lg">{q.city.name}</span>
-                    </p>
-                  </>
-                )}
-                {hint && !answered && (
-                  <p className="pop-in mt-1 text-sm text-[#E58BAE]">
-                    💡 提示：在美國的「{STATE_BY_NAME[answerOf(q)].region}」，州名開頭是「{STATE_BY_NAME[answerOf(q)].zh[0]}」
-                  </p>
-                )}
-                {answered && (
-                  <div className="pop-in mt-1">
-                    <p className={`font-bold ${answered.correct ? "text-[#2FA36B]" : "text-[#E5677A]"}`}>{message}</p>
-                    <p className="text-sm text-[#6B5C99]">
-                      {q.type === "state" ? (
-                        <>
-                          📌 <b>{q.state.zh}</b>（{q.state.abbr}）位在美國{q.state.region}，暱稱是「{q.state.nickname}」。
-                        </>
-                      ) : (
-                        <>
-                          📌 <b>{q.city.zh}</b>在<b>{STATE_BY_NAME[q.city.state].zh}</b>。{q.city.fact}
-                        </>
-                      )}
-                    </p>
-                  </div>
-                )}
-              </div>
+            <div className="min-w-0 flex-1 leading-snug">
+              {/* 第一行：題號 + 題目 */}
+              <p className="text-lg font-extrabold text-[#5B4B8A] sm:truncate sm:text-xl">
+                <span className="block text-xs font-bold text-[#9A8CC2] sm:mr-2 sm:inline sm:align-middle">
+                  第 {idx + 1} 題・{q.type === "state" ? "點出這個州" : "這個城市在哪一州？"}
+                </span>
+                {q.type === "state" ? q.state.zh : `${q.city.emoji} ${q.city.zh}`}
+                <span className="ml-2 text-sm font-bold text-[#B09FD8]">
+                  {q.type === "state" ? q.state.name : q.city.name}
+                </span>
+              </p>
+              {/* 第二行：作答前是提示，作答後是結果 + 小知識 */}
+              {answered ? (
+                <p className="pop-in text-sm text-[#6B5C99] sm:line-clamp-2" key={idx}>
+                  <b className={answered.correct ? "text-[#2FA36B]" : "text-[#E5677A]"}>{message}</b>
+                  <span className="mx-1.5 text-[#D9CAF7]">|</span>
+                  {q.type === "state" ? (
+                    <>
+                      📌 <b>{q.state.zh}</b>（{q.state.abbr}）在{q.state.region}，暱稱「{q.state.nickname}」
+                    </>
+                  ) : (
+                    <>
+                      📌 <b>{q.city.zh}</b>在<b>{STATE_BY_NAME[q.city.state].zh}</b>。{q.city.fact}
+                    </>
+                  )}
+                </p>
+              ) : hint ? (
+                <p className="pop-in truncate text-sm text-[#E58BAE]">
+                  💡 在美國的「{STATE_BY_NAME[answerOf(q)].region}」，州名開頭是「{STATE_BY_NAME[answerOf(q)].zh[0]}」
+                </p>
+              ) : (
+                <p className="truncate text-sm text-[#9A8CC2]">在地圖上點出答案吧！</p>
+              )}
             </div>
-            {answered ? (
-              <button onClick={next} className="btn-primary pop-in w-full shrink-0 py-2 sm:w-auto sm:py-3">
-                {idx + 1 >= questions.length ? "看結果 🏆" : "下一題 →"}
-              </button>
-            ) : (
-              !hint && (
-                <button onClick={() => { sfx("tap"); setHint(true); }} className="chip shrink-0">
-                  💡 提示
+            <div className="flex w-full shrink-0 justify-end sm:w-auto">
+              {answered ? (
+                <button onClick={next} className="btn-primary pop-in w-full px-4 py-1.5 text-base sm:w-auto">
+                  {idx + 1 >= questions.length ? "看結果 🏆" : "下一題 →"}
                 </button>
-              )
-            )}
+              ) : (
+                !hint && (
+                  <button onClick={() => { sfx("tap"); setHint(true); }} className="chip py-1">
+                    💡 提示
+                  </button>
+                )
+              )}
+            </div>
           </div>
 
           {/* 地圖 */}
-          <div className="card relative flex min-h-0 flex-1 items-center justify-center p-2 sm:p-3">
+          <div className="card relative flex min-h-0 flex-1 items-center justify-center p-1 sm:p-2">
             <UsMap
               className="h-full w-full"
               statuses={

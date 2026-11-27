@@ -60,7 +60,29 @@ export function projectCity(lon: number, lat: number): [number, number] | null {
   return projection([lon, lat]);
 }
 
-export type StateStatus = "correct" | "wrong" | "answer";
+// 背誦地圖：形心不在州中間、或空間不夠的州，手動調整州名位置
+const LABEL_POS: Record<string, [number, number]> = {
+  Florida: [800, 548],
+  Michigan: [688, 182],
+  Tennessee: [705, 374],
+  Ohio: [725, 234],
+  Virginia: [812, 302],
+};
+// 東北角太擠的州，州名拉到旁邊並畫一條虛線
+const CALLOUTS: Record<string, [number, number]> = {
+  Vermont: [855, 100],
+  "New Hampshire": [966, 122],
+  Massachusetts: [966, 147],
+};
+const SMALL_LABEL = new Set(["West Virginia", "Vermont", "New Hampshire", "Massachusetts"]);
+
+// 地圖上空間有限，州名去掉最後的「州」字
+function shortName(name: string) {
+  return (STATE_BY_NAME[name]?.zh ?? name).replace(/州$/, "");
+}
+
+export type StateStatus ="correct" | "wrong" | "answer" | "selected";
+export type CityMark = { x: number; y: number; emoji: string; label: string; labelLeft?: boolean };
 
 export default function UsMap({
   statuses,
@@ -68,21 +90,28 @@ export default function UsMap({
   onSelect,
   pin,
   labelState,
+  study = false,
+  cityMarks,
   className = "w-full h-auto",
 }: {
   className?: string;
   statuses: Record<string, StateStatus>;
   disabled: boolean;
   onSelect: (name: string) => void;
-  pin?: { x: number; y: number; emoji: string; label: string } | null;
+  pin?: CityMark | null;
   labelState?: string | null;
+  /** 背誦模式：在地圖上直接標出所有州名 */
+  study?: boolean;
+  cityMarks?: CityMark[];
 }) {
   const fillFor = (name: string, base: string) => {
     const s = statuses[name];
     if (s === "correct" || s === "answer") return "#7EE0A8";
     if (s === "wrong") return "#FF9AA2";
+    if (s === "selected") return "#FF9EC0";
     return base;
   };
+  const reveal = disabled || study;
 
   const labelInfo = labelState
     ? MAP_STATES.find((s) => s.name === labelState)
@@ -94,7 +123,7 @@ export default function UsMap({
 
   return (
     <svg
-      viewBox="-10 -10 995 630"
+      viewBox="-62 -10 1060 630"
       className={`${className} select-none`}
       role="img"
       aria-label="美國地圖"
@@ -124,7 +153,9 @@ export default function UsMap({
               ].join(" ")}
               onClick={() => !disabled && onSelect(s.name)}
             >
-              <title>{disabled ? STATE_BY_NAME[s.name]?.zh : "這是哪一州呢？"}</title>
+              <title>
+                {reveal ? `${STATE_BY_NAME[s.name]?.zh} ${s.name}` : "這是哪一州呢？"}
+              </title>
             </path>
           );
         })}
@@ -143,11 +174,73 @@ export default function UsMap({
             <line x1={cx} y1={cy} x2={x} y2={y} stroke="#B9A6E8" strokeWidth={1.2} strokeDasharray="3 3" />
             <circle cx={x} cy={y} r={11} fill={fillFor(name, st.color)} stroke="#8B7BB8" strokeWidth={1.6} />
             <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fill="#5B4B8A" fontWeight={700} pointerEvents="none">
-              {disabled ? STATE_BY_NAME[name]?.abbr : "?"}
+              {reveal ? STATE_BY_NAME[name]?.abbr : "?"}
             </text>
+            {study && (
+              <text x={x + 14} y={y + 3.5} fontSize={10} fontWeight={700} className="map-label" pointerEvents="none">
+                {shortName(name)}
+              </text>
+            )}
           </g>
         );
       })}
+
+      {/* 背誦模式的州名 */}
+      {study && (
+        <g pointerEvents="none" className={cityMarks ? "labels-dim" : ""}>
+          {MAP_STATES.filter((s) => !BUBBLES[s.name]).map((s) => {
+            const callout = CALLOUTS[s.name];
+            const [x, y] = callout ?? LABEL_POS[s.name] ?? s.centroid;
+            return (
+              <g key={s.name}>
+                {callout && (
+                  <line
+                    x1={s.centroid[0]}
+                    y1={s.centroid[1]}
+                    x2={x}
+                    y2={y}
+                    stroke="#B9A6E8"
+                    strokeWidth={1.2}
+                    strokeDasharray="3 3"
+                  />
+                )}
+                <text
+                  x={x}
+                  y={y + 4}
+                  textAnchor="middle"
+                  fontSize={SMALL_LABEL.has(s.name) ? 10 : 13}
+                  fontWeight={700}
+                  className="map-label"
+                >
+                  {shortName(s.name)}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      )}
+
+      {/* 背誦模式的城市 */}
+      {cityMarks && (
+        <g pointerEvents="none">
+          {cityMarks.map((c) => (
+            <g key={c.label}>
+              <circle cx={c.x} cy={c.y} r={3.5} fill="#FF5C8A" stroke="#fff" strokeWidth={1.5} />
+              <text
+                x={c.labelLeft ? c.x - 6 : c.x + 6}
+                y={c.y + 3}
+                textAnchor={c.labelLeft ? "end" : "start"}
+                fontSize={10}
+                fontWeight={700}
+                className="map-label city-label"
+              >
+                {c.emoji}
+                {c.label}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
 
       {/* 答案標籤 */}
       {labelInfo && labelPos && (
