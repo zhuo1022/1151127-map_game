@@ -7,7 +7,7 @@ import { STATE_BY_NAME } from "@/data/states";
 import { CITIES } from "@/data/cities";
 
 // 名字往右放會壓到別的字的城市，改放左邊
-const LABEL_LEFT = new Set(["Minneapolis", "Detroit", "Pittsburgh"]);
+const LABEL_LEFT = new Set(["Minneapolis", "Detroit"]);
 
 const CITY_MARKS: CityMark[] =CITIES.flatMap((c) => {
   const p = projectCity(c.lon, c.lat);

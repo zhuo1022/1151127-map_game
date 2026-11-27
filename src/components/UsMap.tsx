@@ -49,12 +49,13 @@ const nationOutline = path(feature(topo, topo.objects.nation)) ?? "";
 
 // 太小不好點的州，在海上加一顆可以點的小泡泡
 const BUBBLES: Record<string, [number, number]> = {
-  "Rhode Island": [945, 205],
-  Connecticut: [925, 228],
-  "New Jersey": [905, 250],
-  Delaware: [895, 275],
-  Maryland: [882, 302],
+  "Rhode Island": [975, 200],
+  Connecticut: [975, 240],
+  "New Jersey": [975, 280],
+  Delaware: [975, 320],
+  Maryland: [975, 360],
 };
+const BUBBLE_R = 16;
 
 export function projectCity(lon: number, lat: number): [number, number] | null {
   return projection([lon, lat]);
@@ -65,7 +66,7 @@ const LABEL_POS: Record<string, [number, number]> = {
   Florida: [800, 548],
   Michigan: [688, 182],
   Tennessee: [705, 374],
-  Ohio: [725, 234],
+  Ohio: [716, 230],
   Virginia: [812, 302],
 };
 // 東北角太擠的州，州名拉到旁邊並畫一條虛線
@@ -123,7 +124,7 @@ export default function UsMap({
 
   return (
     <svg
-      viewBox="-62 -10 1060 630"
+      viewBox="-62 -10 1112 630"
       className={`${className} select-none`}
       role="img"
       aria-label="美國地圖"
@@ -171,13 +172,16 @@ export default function UsMap({
         const [cx, cy] = st.centroid;
         return (
           <g key={name} className={disabled ? "" : "is-clickable bubble"} onClick={() => !disabled && onSelect(name)}>
-            <line x1={cx} y1={cy} x2={x} y2={y} stroke="#B9A6E8" strokeWidth={1.2} strokeDasharray="3 3" />
-            <circle cx={x} cy={y} r={11} fill={fillFor(name, st.color)} stroke="#8B7BB8" strokeWidth={1.6} />
-            <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fill="#5B4B8A" fontWeight={700} pointerEvents="none">
+            <line x1={cx} y1={cy} x2={x} y2={y} stroke="#B9A6E8" strokeWidth={1.4} strokeDasharray="4 3" />
+            <circle cx={cx} cy={cy} r={2.5} fill="#8B7BB8" />
+            {/* 透明的大範圍點擊區，比泡泡本身更好點 */}
+            <rect x={x - BUBBLE_R - 4} y={y - 19} width={study ? 90 : BUBBLE_R * 2 + 8} height={38} fill="transparent" />
+            <circle cx={x} cy={y} r={BUBBLE_R} fill={fillFor(name, st.color)} stroke="#8B7BB8" strokeWidth={2} />
+            <text x={x} y={y + 4.5} textAnchor="middle" fontSize={12.5} fill="#5B4B8A" fontWeight={700} pointerEvents="none">
               {reveal ? STATE_BY_NAME[name]?.abbr : "?"}
             </text>
             {study && (
-              <text x={x + 14} y={y + 3.5} fontSize={10} fontWeight={700} className="map-label" pointerEvents="none">
+              <text x={x + BUBBLE_R + 5} y={y + 4.5} fontSize={13} fontWeight={700} className="map-label" pointerEvents="none">
                 {shortName(name)}
               </text>
             )}
@@ -225,16 +229,15 @@ export default function UsMap({
         <g pointerEvents="none">
           {cityMarks.map((c) => (
             <g key={c.label}>
-              <circle cx={c.x} cy={c.y} r={3.5} fill="#FF5C8A" stroke="#fff" strokeWidth={1.5} />
+              <circle cx={c.x} cy={c.y} r={4} fill="#FF5C8A" stroke="#fff" strokeWidth={1.5} />
               <text
-                x={c.labelLeft ? c.x - 6 : c.x + 6}
-                y={c.y + 3}
+                x={c.labelLeft ? c.x - 7 : c.x + 7}
+                y={c.y + 4.5}
                 textAnchor={c.labelLeft ? "end" : "start"}
-                fontSize={10}
+                fontSize={13}
                 fontWeight={700}
                 className="map-label city-label"
               >
-                {c.emoji}
                 {c.label}
               </text>
             </g>
@@ -265,15 +268,12 @@ export default function UsMap({
       {pin && (
         <g className="pin-drop" pointerEvents="none">
           <circle cx={pin.x} cy={pin.y} r={14} fill="#FF7AA8" opacity={0.25} className="pulse" style={{ transformOrigin: `${pin.x}px ${pin.y}px` }} />
-          <circle cx={pin.x} cy={pin.y} r={5} fill="#FF5C8A" stroke="#fff" strokeWidth={2} />
-          <text x={pin.x} y={pin.y - 12} textAnchor="middle" fontSize={22}>
-            {pin.emoji}
-          </text>
+          <circle cx={pin.x} cy={pin.y} r={6} fill="#FF5C8A" stroke="#fff" strokeWidth={2} />
           <text
             x={pin.x}
-            y={pin.y + 22}
+            y={pin.y + 28}
             textAnchor="middle"
-            fontSize={13}
+            fontSize={18}
             fontWeight={700}
             fill="#5B4B8A"
             stroke="#fff"
