@@ -1,26 +1,136 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-goround), "Microsoft JhengHei", "PingFang TC", sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: #5b4b8a;
+  font-family: var(--font-sans);
+  background-color: #fdf6ff;
+  background-image:
+    radial-gradient(#e9dcff 1.5px, transparent 1.5px),
+    radial-gradient(circle at 10% 10%, #ffe4ef 0, transparent 40%),
+    radial-gradient(circle at 90% 20%, #dff1ff 0, transparent 40%),
+    radial-gradient(circle at 50% 100%, #fff4cc 0, transparent 45%);
+  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+
+@layer components {
+  .card {
+    @apply rounded-[28px] border-2 border-white bg-white/85 shadow-[0_8px_0_#e3d6fb] backdrop-blur;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border-2 border-[#e3d6fb] bg-white px-3 py-1.5 text-sm font-bold text-[#5b4b8a] transition hover:-translate-y-0.5 active:translate-y-0;
+  }
+  .mode-btn {
+    @apply flex flex-col items-center gap-2 rounded-[24px] border-2 border-white p-5 shadow-[0_6px_0_#d9caf7] transition hover:-translate-y-1 hover:shadow-[0_10px_0_#d9caf7] active:translate-y-1 active:shadow-[0_2px_0_#d9caf7];
+  }
+  .btn-primary {
+    @apply rounded-full bg-[#ff8fb1] px-6 py-3 text-lg font-extrabold text-white shadow-[0_5px_0_#e0648c] transition hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#e0648c];
+  }
+  .btn-secondary {
+    @apply rounded-full bg-white px-6 py-3 text-lg font-extrabold text-[#5b4b8a] shadow-[0_5px_0_#d9caf7] transition hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#d9caf7];
+  }
+  .speech {
+    @apply relative rounded-[20px] bg-[#f6f0ff] px-4 py-3;
+  }
+  .speech::before {
+    content: "";
+    @apply absolute top-1/2 -left-2 h-4 w-4 -translate-y-1/2 rotate-45 bg-[#f6f0ff];
+  }
+  @media (width < 40rem) {
+    .speech::before {
+      display: none;
+    }
+  }
+}
+
+/* 地圖互動 */
+.state-shape {
+  transition: fill 0.25s, filter 0.2s, transform 0.2s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.state-shape.is-clickable {
+  cursor: pointer;
+}
+.state-shape.is-clickable:hover {
+  filter: brightness(0.93) saturate(1.6) drop-shadow(0 3px 0 #b9a6e8);
+}
+.bubble {
+  cursor: pointer;
+}
+.bubble:hover circle {
+  filter: brightness(0.93) saturate(1.6);
+}
+.state-shape.is-wrong {
+  animation: shake 0.45s ease-in-out;
+}
+.state-shape.is-answer {
+  animation: glow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+@keyframes glow {
+  from { filter: drop-shadow(0 0 0 #2fa36b); }
+  to { filter: drop-shadow(0 0 6px #2fa36b) brightness(1.05); }
+}
+
+.pop-in {
+  animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.pin-drop {
+  animation: drop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes drop {
+  from { transform: translateY(-30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.pulse {
+  animation: pulse 1.4s ease-out infinite;
+}
+@keyframes pulse {
+  from { transform: scale(0.6); opacity: 0.6; }
+  to { transform: scale(2); opacity: 0; }
+}
+
+.float { animation: float 3s ease-in-out infinite; }
+.bounce { animation: bounce 0.6s ease-in-out infinite alternate; }
+.wobble { animation: wobble 0.8s ease-in-out 2; }
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes bounce {
+  from { transform: translateY(0) scale(1, 1); }
+  to { transform: translateY(-8px) scale(0.97, 1.03); }
+}
+@keyframes wobble {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+
+.confetti {
+  animation: confetti 1.2s ease-out both;
+}
+@keyframes confetti {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--dx), -220px) scale(1.2) rotate(360deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

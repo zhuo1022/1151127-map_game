@@ -1,0 +1,196 @@
+"use client";
+
+import { geoAlbersUsa, geoPath } from "d3-geo";
+import { feature, mesh, neighbors } from "topojson-client";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { GeometryCollection, Topology } from "topojson-specification";
+import usAtlas from "us-atlas/states-albers-10m.json";
+import { STATE_BY_NAME } from "@/data/states";
+
+type Props = { name: string };
+
+const topo = usAtlas as unknown as Topology<{
+  states: GeometryCollection<Props>;
+  nation: GeometryCollection;
+}>;
+
+const path = geoPath();
+// us-atlas 的 albers 版本已預先投影到 975×610，城市座標用同一組參數投影
+const projection = geoAlbersUsa().scale(1300).translate([487.5, 305]);
+
+const PASTELS = ["#FFD6E0", "#FFF1B8", "#C9F2D9", "#CDE7FF", "#E5D9FF", "#FFE0C7"];
+
+const statesFC = feature(topo, topo.objects.states) as FeatureCollection<
+  Geometry,
+  Props
+>;
+
+// 貪婪著色：讓相鄰的州不會是同一個顏色
+const adjacency = neighbors(topo.objects.states.geometries);
+const colorIdx: number[] = [];
+statesFC.features.forEach((_, i) => {
+  const used = new Set(adjacency[i].map((j) => colorIdx[j]));
+  let c = (i * 7) % PASTELS.length;
+  while (used.has(c)) c = (c + 1) % PASTELS.length;
+  colorIdx[i] = c;
+});
+
+export const MAP_STATES = statesFC.features
+  .map((f: Feature<Geometry, Props>, i) => ({
+    name: f.properties.name,
+    d: path(f) ?? "",
+    centroid: path.centroid(f),
+    color: PASTELS[colorIdx[i]],
+  }))
+  .filter((s) => s.name !== "District of Columbia");
+
+const borders = path(mesh(topo, topo.objects.states, (a, b) => a !== b)) ?? "";
+const nationOutline = path(feature(topo, topo.objects.nation)) ?? "";
+
+// 太小不好點的州，在海上加一顆可以點的小泡泡
+const BUBBLES: Record<string, [number, number]> = {
+  "Rhode Island": [945, 205],
+  Connecticut: [925, 228],
+  "New Jersey": [905, 250],
+  Delaware: [895, 275],
+  Maryland: [882, 302],
+};
+
+export function projectCity(lon: number, lat: number): [number, number] | null {
+  return projection([lon, lat]);
+}
+
+export type StateStatus = "correct" | "wrong" | "answer";
+
+export default function UsMap({
+  statuses,
+  disabled,
+  onSelect,
+  pin,
+  labelState,
+  className = "w-full h-auto",
+}: {
+  className?: string;
+  statuses: Record<string, StateStatus>;
+  disabled: boolean;
+  onSelect: (name: string) => void;
+  pin?: { x: number; y: number; emoji: string; label: string } | null;
+  labelState?: string | null;
+}) {
+  const fillFor = (name: string, base: string) => {
+    const s = statuses[name];
+    if (s === "correct" || s === "answer") return "#7EE0A8";
+    if (s === "wrong") return "#FF9AA2";
+    return base;
+  };
+
+  const labelInfo = labelState
+    ? MAP_STATES.find((s) => s.name === labelState)
+    : null;
+  const labelPos = labelInfo
+    ? (BUBBLES[labelInfo.name] ?? labelInfo.centroid)
+    : null;
+  const labelW = labelInfo ? (STATE_BY_NAME[labelInfo.name]?.zh.length ?? 4) * 15 + 26 : 0;
+
+  return (
+    <svg
+      viewBox="-10 -10 995 630"
+      className={`${className} select-none`}
+      role="img"
+      aria-label="美國地圖"
+    >
+      <defs>
+        <filter id="map-shadow" x="-5%" y="-5%" width="110%" height="115%">
+          <feDropShadow dx="0" dy="6" stdDeviation="0" floodColor="#B9A6E8" floodOpacity="0.55" />
+        </filter>
+      </defs>
+
+      {/* 國界底部的厚厚陰影，讓地圖像一塊貼紙 */}
+      <path d={nationOutline} fill="#fff" stroke="#fff" strokeWidth={14} strokeLinejoin="round" filter="url(#map-shadow)" />
+
+      <g>
+        {MAP_STATES.map((s) => {
+          const status = statuses[s.name];
+          return (
+            <path
+              key={s.name}
+              d={s.d}
+              fill={fillFor(s.name, s.color)}
+              className={[
+                "state-shape",
+                disabled ? "" : "is-clickable",
+                status === "wrong" ? "is-wrong" : "",
+                status === "answer" || status === "correct" ? "is-answer" : "",
+              ].join(" ")}
+              onClick={() => !disabled && onSelect(s.name)}
+            >
+              <title>{disabled ? STATE_BY_NAME[s.name]?.zh : "這是哪一州呢？"}</title>
+            </path>
+          );
+        })}
+      </g>
+
+      <path d={borders} fill="none" stroke="#fff" strokeWidth={1.6} strokeLinejoin="round" pointerEvents="none" />
+      <path d={nationOutline} fill="none" stroke="#8B7BB8" strokeWidth={2} strokeLinejoin="round" pointerEvents="none" />
+
+      {/* 小州泡泡 */}
+      {Object.entries(BUBBLES).map(([name, [x, y]]) => {
+        const st = MAP_STATES.find((m) => m.name === name);
+        if (!st) return null;
+        const [cx, cy] = st.centroid;
+        return (
+          <g key={name} className={disabled ? "" : "is-clickable bubble"} onClick={() => !disabled && onSelect(name)}>
+            <line x1={cx} y1={cy} x2={x} y2={y} stroke="#B9A6E8" strokeWidth={1.2} strokeDasharray="3 3" />
+            <circle cx={x} cy={y} r={11} fill={fillFor(name, st.color)} stroke="#8B7BB8" strokeWidth={1.6} />
+            <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fill="#5B4B8A" fontWeight={700} pointerEvents="none">
+              {disabled ? STATE_BY_NAME[name]?.abbr : "?"}
+            </text>
+          </g>
+        );
+      })}
+
+      {/* 答案標籤 */}
+      {labelInfo && labelPos && (
+        <g className="pop-in" style={{ transformOrigin: `${labelPos[0]}px ${labelPos[1]}px` }} pointerEvents="none">
+          <rect
+            x={labelPos[0] - labelW / 2}
+            y={labelPos[1] - 44}
+            width={labelW}
+            height={28}
+            rx={14}
+            fill="#fff"
+            stroke="#8B7BB8"
+            strokeWidth={2}
+          />
+          <text x={labelPos[0]} y={labelPos[1] - 25} textAnchor="middle" fontSize={14} fontWeight={700} fill="#5B4B8A">
+            {STATE_BY_NAME[labelInfo.name]?.zh}
+          </text>
+        </g>
+      )}
+
+      {/* 城市圖釘 */}
+      {pin && (
+        <g className="pin-drop" pointerEvents="none">
+          <circle cx={pin.x} cy={pin.y} r={14} fill="#FF7AA8" opacity={0.25} className="pulse" style={{ transformOrigin: `${pin.x}px ${pin.y}px` }} />
+          <circle cx={pin.x} cy={pin.y} r={5} fill="#FF5C8A" stroke="#fff" strokeWidth={2} />
+          <text x={pin.x} y={pin.y - 12} textAnchor="middle" fontSize={22}>
+            {pin.emoji}
+          </text>
+          <text
+            x={pin.x}
+            y={pin.y + 22}
+            textAnchor="middle"
+            fontSize={13}
+            fontWeight={700}
+            fill="#5B4B8A"
+            stroke="#fff"
+            strokeWidth={4}
+            paintOrder="stroke"
+          >
+            {pin.label}
+          </text>
+        </g>
+      )}
+    </svg>
+  );
+}

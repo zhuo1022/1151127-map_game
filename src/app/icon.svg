@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- 小白頭：圓滾滾的白頭鷹寶寶 -->
+  <circle cx="50" cy="50" r="48" fill="#FFD6E0"/>
+  <path d="M16 70 q-8 -6 -8 -18 q12 4 16 12 Z" fill="#8B5A3C"/>
+  <path d="M84 70 q8 -6 8 -18 q-12 4 -16 12 Z" fill="#8B5A3C"/>
+  <ellipse cx="50" cy="74" rx="32" ry="22" fill="#A9785A"/>
+  <ellipse cx="50" cy="80" rx="18" ry="12" fill="#E8C9A8"/>
+  <circle cx="50" cy="44" r="28" fill="#fff" stroke="#E3D6FB" stroke-width="2"/>
+  <path d="M38 19 q4 -9 9 -2 q2 -9 8 -1 q5 -6 6 4" fill="#fff" stroke="#E3D6FB" stroke-width="2"/>
+  <circle cx="39" cy="45" r="5" fill="#3B2F5C"/>
+  <circle cx="61" cy="45" r="5" fill="#3B2F5C"/>
+  <circle cx="41" cy="43" r="1.8" fill="#fff"/>
+  <circle cx="63" cy="43" r="1.8" fill="#fff"/>
+  <ellipse cx="29" cy="57" rx="5.5" ry="3.5" fill="#FFB3C7"/>
+  <ellipse cx="71" cy="57" rx="5.5" ry="3.5" fill="#FFB3C7"/>
+  <path d="M41 54 q9 -4 18 0 q-3 10 -9 12 q-6 -2 -9 -12 Z" fill="#FFC23D" stroke="#E5A100" stroke-width="2" stroke-linejoin="round"/>
+</svg>
